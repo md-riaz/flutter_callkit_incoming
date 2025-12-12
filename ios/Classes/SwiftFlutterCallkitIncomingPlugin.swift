@@ -660,6 +660,13 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
         call.isMuted = action.isOnHold
         self.callManager.setHold(call: call, onHold: action.isOnHold)
         sendHoldEvent(action.callUUID.uuidString, action.isOnHold)
+        if !action.isOnHold {
+            // CallKit does not automatically reactivate the audio session when un-holding
+            // a call, so restore the session and notify audio resources (e.g. WebRTC) to resume.
+            configureAudioSession()
+            sendDefaultAudioInterruptionNotificationToStartAudioResource()
+            self.sendEvent(SwiftFlutterCallkitIncomingPlugin.ACTION_CALL_TOGGLE_AUDIO_SESSION, ["id": call.id, "isActivate": true])
+        }
         action.fulfill()
     }
     
