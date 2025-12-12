@@ -503,8 +503,9 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
         NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: self, userInfo: userInfo)
     }
     
-    func configureAudioSession(){
-        if data?.configureAudioSession != false {
+    func configureAudioSession(_ callData: Data? = nil){
+        let sessionData = callData ?? data
+        if sessionData?.configureAudioSession ?? true {
             let session = AVAudioSession.sharedInstance()
             do{
                 try session.setCategory(AVAudioSession.Category.playAndRecord, options: [
@@ -512,11 +513,11 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
                     .duckOthers,
                     .allowBluetooth,
                 ])
-                
-                try session.setMode(self.getAudioSessionMode(data?.audioSessionMode))
-                try session.setActive(data?.audioSessionActive ?? true)
-                try session.setPreferredSampleRate(data?.audioSessionPreferredSampleRate ?? 44100.0)
-                try session.setPreferredIOBufferDuration(data?.audioSessionPreferredIOBufferDuration ?? 0.005)
+
+                try session.setMode(self.getAudioSessionMode(sessionData?.audioSessionMode))
+                try session.setActive(sessionData?.audioSessionActive ?? true)
+                try session.setPreferredSampleRate(sessionData?.audioSessionPreferredSampleRate ?? 44100.0)
+                try session.setPreferredIOBufferDuration(sessionData?.audioSessionPreferredIOBufferDuration ?? 0.005)
             }catch{
                 print(error)
             }
@@ -660,6 +661,13 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
         call.isMuted = action.isOnHold
         self.callManager.setHold(call: call, onHold: action.isOnHold)
         sendHoldEvent(action.callUUID.uuidString, action.isOnHold)
+        if !action.isOnHold {
+            // CallKit does not automatically reactivate the audio session when un-holding
+            // a call, so restore the session and notify audio resources (e.g. WebRTC) to resume.
+            configureAudioSession(call.data)
+            sendDefaultAudioInterruptionNotificationToStartAudioResource()
+            self.sendEvent(SwiftFlutterCallkitIncomingPlugin.ACTION_CALL_TOGGLE_AUDIO_SESSION, ["id": call.uuid.uuidString, "isActivate": true])
+        }
         action.fulfill()
     }
     
