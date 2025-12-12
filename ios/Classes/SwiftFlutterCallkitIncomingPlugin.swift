@@ -505,7 +505,7 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
     
     func configureAudioSession(_ callData: Data? = nil){
         let sessionData = callData ?? data
-        if sessionData?.configureAudioSession != false {
+        if sessionData?.configureAudioSession ?? true {
             let session = AVAudioSession.sharedInstance()
             do{
                 try session.setCategory(AVAudioSession.Category.playAndRecord, options: [
